@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>株価 LIVE</title>
+<style>
+:root{
+  --bg:#060608;--panel:#0e0e14;--b:#1a1a26;
+  --g:#00e87a;--r:#ff3355;--y:#ffc600;
+  --t:#ddddf0;--m:#44445a;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--t);font-family:'Courier New',monospace;padding:8px}
+.hdr{display:flex;align-items:center;justify-content:space-between;padding:6px 2px 10px;border-bottom:1px solid var(--b)}
+.logo{font-size:12px;letter-spacing:5px;color:var(--g);font-weight:bold}
+.hdr-r{display:flex;align-items:center;gap:8px}
+#clock{font-size:11px;color:var(--m)}
+#dot{width:7px;height:7px;border-radius:50%;background:var(--m)}
+#dot.live{background:var(--g);box-shadow:0 0 6px var(--g)}
+#dot.err{background:var(--r);box-shadow:0 0 6px var(--r)}
+#dot.wait{background:var(--y);box-shadow:0 0 6px var(--y)}
+.macro{display:flex;gap:5px;margin:10px 0}
+.mc{flex:1;background:var(--panel);border:1px solid var(--b);padding:6px 8px;min-width:0}
+.mc-l{font-size:8px;color:var(--m);letter-spacing:2px;margin-bottom:3px}
+.mc-v{font-size:13px;white-space:nowrap;overflow:hidden}
+.srow{display:flex;gap:5px;margin-bottom:7px}
+#inp{flex:1;background:var(--panel);border:1px solid var(--b);color:var(--t);padding:8px 10px;font-family:inherit;font-size:13px;text-transform:uppercase;outline:none;-webkit-appearance:none;border-radius:0}
+#inp:focus{border-color:var(--g)}
+.abtn{background:transparent;border:1px solid var(--g);color:var(--g);padding:8px 14px;font-family:inherit;font-size:12px;cursor:pointer;-webkit-appearance:none;border-radius:0}
+.abtn:active{background:var(--g);color:var(--bg)}
+.pre{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px}
+.pb{background:transparent;border:1px solid var(--b);color:var(--m);padding:4px 7px;font-size:9px;font-family:inherit;cursor:pointer;-webkit-appearance:none;border-radius:0}
+.pb:active{border-color:var(--g);color:var(--g)}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:10px}
+.card{background:var(--panel);border:1px solid var(--b);border-left:2px solid var(--b);padding:9px 10px;position:relative;cursor:pointer;min-height:72px}
+.card.up{border-left-color:var(--g)}.card.dn{border-left-color:var(--r)}
+.cs{font-size:10px;color:var(--m);letter-spacing:2px;margin-bottom:1px}
+.cn{font-size:8px;color:var(--m);margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cp{font-size:18px;font-weight:bold;letter-spacing:-0.5px;line-height:1}
+.cc{font-size:9px;margin-top:3px}
+.up .cp,.up .cc{color:var(--g)}.dn .cp,.dn .cc{color:var(--r)}
+.cdel{position:absolute;top:4px;right:6px;font-size:12px;color:var(--m);cursor:pointer;padding:3px}
+.cdel:active{color:var(--r)}
+.card.fl{animation:flash .5s}
+@keyframes flash{0%{opacity:.1}60%{opacity:.8}100%{opacity:1}}
+#cw{background:var(--panel);border:1px solid var(--b);padding:10px;margin-bottom:10px;display:none}
+#ct{font-size:10px;color:var(--m);letter-spacing:2px;margin-bottom:6px}
+canvas{width:100%;height:100px;display:block}
+/* ★ 設定パネル */
+#setup{background:#0a0a14;border:2px solid var(--y);padding:14px;margin-bottom:10px;font-size:11px;line-height:1.9;color:var(--t)}
+#setup h2{color:var(--y);font-size:11px;letter-spacing:3px;margin-bottom:10px}
+#setup a{color:var(--g);word-break:break-all}
+#setup code{background:#1a1a26;padding:2px 5px;font-size:10px;color:var(--y)}
+.step{margin-bottom:8px;padding-left:10px;border-left:2px solid var(--b)}
+.step b{color:var(--y)}
+footer{text-align:center;font-size:8px;color:var(--m);padding-top:8px;border-top:1px solid var(--b);margin-top:4px}
+</style>
+</head>
+<body>
+
+<!-- ★ セットアップ案内（初回・エラー時に表示） -->
+<div id="setup" style="display:none">
+<h2>⚠ SETUP REQUIRED</h2>
+<p style="color:var(--y);margin-bottom:10px">iOSのローカルHTMLファイルは外部APIへのアクセスがブロックされます。<br>以下のどれかで解決できます：</p>
+
+<div class="step">
+<b>【方法1】GitHub Pages（無料・おすすめ）</b><br>
+① <a href="https://github.com" target="_blank">github.com</a> でアカウント作成<br>
+② 新しいリポジトリを作成（名前: <code>kabuka</code>）<br>
+③ このHTMLファイルを <code>index.html</code> としてアップロード<br>
+④ Settings → Pages → Branch: main → Save<br>
+⑤ <code>https://ユーザー名.github.io/kabuka/</code> をSafariで開く
+</div>
+
+<div class="step">
+<b>【方法2】Netlify Drop（最速・無料）</b><br>
+① <a href="https://app.netlify.com/drop" target="_blank">netlify.com/drop</a> を開く<br>
+② このHTMLファイルをドラッグ＆ドロップ<br>
+③ 発行されたURLをiPhoneで開く
+</div>
+
+<div class="step">
+<b>【方法3】このファイルをそのまま使う</b><br>
+デモデータ（固定値）で動作します。↓のボタンで切替
+</div>
+
+<button class="abtn" style="margin-top:4px" onclick="useDemo()">デモモードで起動</button>
+<button class="abtn" style="margin-top:4px;margin-left:8px;border-color:var(--m);color:var(--m)" onclick="document.getElementById('setup').style.display='none'">閉じる</button>
+</div>
+
+<div class="hdr">
+  <div class="logo">株価 LIVE</div>
+  <div class="hdr-r">
+    <span id="mode-badge" style="font-size:9px;color:var(--m)"></span>
+    <span id="clock">--:--:--</span>
+    <div id="dot"></div>
+  </div>
+</div>
+
+<div class="macro">
+  <div class="mc"><div class="mc-l">日経225</div><div class="mc-v" id="mnk">---</div></div>
+  <div class="mc"><div class="mc-l">USD/JPY</div><div class="mc-v" id="mfx">---</div></div>
+  <div class="mc"><div class="mc-l">S&amp;P500</div><div class="mc-v" id="msp">---</div></div>
+</div>
+
+<div class="srow">
+  <input id="inp" placeholder="AAPL  7203.T  ^N225" maxlength="12">
+  <button class="abtn" onclick="doAdd()">追加</button>
+</div>
+<div class="pre" id="pre"></div>
+<div class="cards" id="cards"></div>
+<div id="cw"><div id="ct">CHART</div><canvas id="cv"></canvas></div>
+
+<footer id="ft">Stooq データ　30秒更新　128kbps軽量版</footer>
+
+<script>
+const INTERVAL = 30000;
+const PRESETS = ['AAPL','TSLA','NVDA','MSFT','7203.T','9984.T','6758.T'];
+
+// デモデータ（ネット不要）
+const DEMO_DATA = {
+  'AAPL':  {price:213.49, chg:+1.23, chgPct:+0.58, name:'Apple Inc.'},
+  'TSLA':  {price:248.12, chg:-3.45, chgPct:-1.37, name:'Tesla Inc.'},
+  'NVDA':  {price:131.38, chg:+2.10, chgPct:+1.62, name:'NVIDIA Corp.'},
+  'MSFT':  {price:457.22, chg:+0.88, chgPct:+0.19, name:'Microsoft Corp.'},
+  '7203.T':{price:3521,   chg:+45,   chgPct:+1.29, name:'トヨタ自動車'},
+  '9984.T':{price:9842,   chg:-112,  chgPct:-1.13, name:'ソフトバンクグループ'},
+  '6758.T':{price:2834,   chg:+28,   chgPct:+1.00, name:'ソニーグループ'},
+  '^N225': {price:38420,  chg:+180,  chgPct:+0.47, name:'日経平均'},
+  'USDJPY=X':{price:156.32,chg:+0.44,chgPct:+0.28,name:'USD/JPY'},
+  '^GSPC': {price:5308,   chg:-12,   chgPct:-0.23, name:'S&P 500'},
+};
+
+const SYM_MAP = {
+  'AAPL':'aapl.us','TSLA':'tsla.us','NVDA':'nvda.us','MSFT':'msft.us',
+  'AMZN':'amzn.us','GOOGL':'googl.us','META':'meta.us','AMD':'amd.us',
+  '^N225':'^nkx','^GSPC':'^spx','^DJI':'^dji',
+  'USDJPY=X':'usdjpy','EURUSD=X':'eurusd',
+};
+function toStooq(sym) {
+  if (SYM_MAP[sym]) return SYM_MAP[sym];
+  if (sym.endsWith('.T')) return sym.replace('.T','.jp').toLowerCase();
+  return sym.toLowerCase()+'.us';
+}
+
+let wl   = JSON.parse(localStorage.getItem('kbwl')||'null') || ['AAPL','TSLA','7203.T','9984.T'];
+let px   = {};
+let chartSym = null;
+let demoMode = false;
+let failCount = 0;
+
+// ---- Stooq fetch ----
+async function stooqFetch(symbols) {
+  const ss = symbols.map(toStooq).join(',');
+  const url = `https://stooq.com/q/l/?s=${encodeURIComponent(ss)}&f=sd2t2ohlcvn&e=csv`;
+  const r = await fetch(url, {signal:AbortSignal.timeout(9000), cache:'no-store'});
+  if (!r.ok) throw new Error('HTTP '+r.status);
+  const text = await r.text();
+  if (!text || text.startsWith('<')) throw new Error('HTML returned (CORS blocked)');
+  return parseCSV(text, symbols);
+}
+
+function parseCSV(text, origSymbols) {
+  const results = {};
+  const lines = text.trim().split('\n').slice(1);
+  for (const line of lines) {
+    const p = line.split(',');
+    const stSym = p[0]?.trim().toLowerCase();
+    const close = parseFloat(p[6]);
+    const open  = parseFloat(p[3]);
+    const name  = p[8]?.trim()||'';
+    if (!stSym || isNaN(close)) continue;
+    const orig = origSymbols.find(s=>toStooq(s)===stSym)||stSym;
+    results[orig] = {price:close, chg:close-open, chgPct:open?(close-open)/open*100:0, name};
+  }
+  return results;
+}
+
+// ---- メイン更新 ----
+async function fetchAll() {
+  if (demoMode) { refreshDemo(); return; }
+  if (!wl.length) return;
+  setDot('wait');
+  try {
+    const data = await stooqFetch(wl);
+    let got = 0;
+    for (const s of wl) {
+      if (data[s]) { px[s]=data[s]; updateCard(s); got++; }
+    }
+    if (got > 0) { setDot('live'); failCount=0; }
+    else throw new Error('データが空です');
+    fetchMacro();
+  } catch(e) {
+    failCount++;
+    setDot('err');
+    if (failCount >= 2) {
+      document.getElementById('setup').style.display='block';
+      document.getElementById('setup').scrollIntoView({behavior:'smooth'});
+    }
+  }
+}
+
+async function fetchMacro() {
+  if (demoMode) return;
+  try {
+    const data = await stooqFetch(['^N225','USDJPY=X','^GSPC']);
+    applyMacro(data);
+  } catch(e) {}
+}
+
+function applyMacro(data) {
+  const cfg=[
+    {id:'mnk',s:'^N225',fmt:n=>n.toLocaleString('ja-JP',{maximumFractionDigits:0})},
+    {id:'mfx',s:'USDJPY=X',fmt:n=>n.toFixed(2)},
+    {id:'msp',s:'^GSPC',fmt:n=>n.toLocaleString('en-US',{maximumFractionDigits:0})},
+  ];
+  for(const c of cfg){
+    const d=data[c.s]; if(!d)continue;
+    const el=document.getElementById(c.id);
+    const isUp=d.chg>=0, col=isUp?'var(--g)':'var(--r)', arr=isUp?'▲':'▼';
+    el.innerHTML=`<span style="color:${col}">${c.fmt(d.price)}&nbsp;${arr}${Math.abs(d.chgPct).toFixed(2)}%</span>`;
+  }
+}
+
+// ---- デモモード ----
+function useDemo() {
+  demoMode = true;
+  document.getElementById('setup').style.display='none';
+  document.getElementById('mode-badge').textContent='[DEMO]';
+  document.getElementById('ft').textContent='デモモード（固定データ）';
+  refreshDemo();
+}
+
+function refreshDemo() {
+  // デモデータに少しランダムノイズを加えてリアルっぽく
+  for (const s of wl) {
+    const base = DEMO_DATA[s]||{price:100,chg:0,chgPct:0,name:s};
+    const noise = (Math.random()-0.5)*0.002;
+    px[s] = {...base, price: +(base.price*(1+noise)).toFixed(2),
+              chg: +(base.chg+(Math.random()-0.5)*0.1).toFixed(2)};
+    updateCard(s);
+  }
+  setDot('live');
+  applyMacro({
+    '^N225':   {...DEMO_DATA['^N225'],   price:DEMO_DATA['^N225'].price*(1+(Math.random()-0.5)*0.001)},
+    'USDJPY=X':{...DEMO_DATA['USDJPY=X'],price:+(DEMO_DATA['USDJPY=X'].price+(Math.random()-0.5)*0.05).toFixed(2)},
+    '^GSPC':   {...DEMO_DATA['^GSPC'],   price:DEMO_DATA['^GSPC'].price*(1+(Math.random()-0.5)*0.001)},
+  });
+}
+
+// ---- カード ----
+function renderCards() {
+  document.getElementById('cards').innerHTML = wl.map(s=>{
+    const p=px[s], safeId=s.replace(/[^a-zA-Z0-9]/g,'_');
+    const dir=p?(p.chg>=0?'up':'dn'):'';
+    return `<div class="card ${dir}" id="c${safeId}" onclick="openChart('${s}')">
+      <span class="cdel" onclick="event.stopPropagation();delSym('${s}')">✕</span>
+      <div class="cs">${s}</div>
+      <div class="cn" id="n${safeId}">${p?.name||''}</div>
+      <div class="cp" id="p${safeId}">${p?fmtP(p.price):'---'}</div>
+      <div class="cc" id="g${safeId}">${p?fmtC(p):''}</div>
+    </div>`;
+  }).join('');
+}
+
+function updateCard(s) {
+  const id=s.replace(/[^a-zA-Z0-9]/g,'_');
+  const card=document.getElementById('c'+id), p=px[s];
+  if(!card||!p)return;
+  card.className='card fl '+(p.chg>=0?'up':'dn');
+  setTimeout(()=>card.classList.remove('fl'),600);
+  document.getElementById('n'+id).textContent=p.name||'';
+  document.getElementById('p'+id).textContent=fmtP(p.price);
+  document.getElementById('g'+id).textContent=fmtC(p);
+}
+
+function fmtP(v){return v>=10000?v.toLocaleString('ja-JP',{maximumFractionDigits:0}):v>=100?v.toLocaleString('ja-JP',{maximumFractionDigits:2}):v.toFixed(3)}
+function fmtC(p){const s=p.chg>=0?'+':'';return`${s}${p.chg.toFixed(2)} (${s}${p.chgPct.toFixed(2)}%)`}
+
+// ---- 追加・削除 ----
+function renderPresets(){
+  document.getElementById('pre').innerHTML=PRESETS.map(s=>`<button class="pb" onclick="quickAdd('${s}')">${s}</button>`).join('');
+}
+function doAdd(){
+  const v=document.getElementById('inp').value.trim().toUpperCase(); if(!v)return;
+  if(!wl.includes(v)){wl.push(v);save();renderCards();}
+  document.getElementById('inp').value='';
+  if(demoMode){px[v]=DEMO_DATA[v]||{price:100,chg:0,chgPct:0,name:v};updateCard(v);return;}
+  stooqFetch([v]).then(d=>{if(d[v]){px[v]=d[v];updateCard(v);setDot('live');}}).catch(()=>{});
+}
+function quickAdd(s){document.getElementById('inp').value=s;doAdd();}
+function delSym(s){wl=wl.filter(x=>x!==s);delete px[s];save();renderCards();if(chartSym===s)document.getElementById('cw').style.display='none';}
+function save(){localStorage.setItem('kbwl',JSON.stringify(wl));}
+
+// ---- チャート ----
+async function openChart(s) {
+  chartSym=s;
+  const wrap=document.getElementById('cw');
+  wrap.style.display='block';
+  document.getElementById('ct').textContent=s+'　20日チャート（タップで閉じる）';
+  wrap.onclick=()=>{wrap.style.display='none';chartSym=null;};
+  wrap.scrollIntoView({behavior:'smooth'});
+  if(demoMode){
+    // デモ用ランダムチャート
+    const base=DEMO_DATA[s]?.price||100;
+    const closes=Array.from({length:20},(_,i)=>+(base*(1+(Math.random()-0.5)*0.03+(i-10)*0.001)).toFixed(2));
+    drawChart(closes); return;
+  }
+  try{
+    const r=await fetch(`https://stooq.com/q/d/l/?s=${encodeURIComponent(toStooq(s))}&i=d`,{signal:AbortSignal.timeout(9000),cache:'no-store'});
+    const text=await r.text();
+    const closes=text.trim().split('\n').slice(1).slice(-20).map(l=>parseFloat(l.split(',')[4])).filter(x=>!isNaN(x));
+    drawChart(closes);
+  }catch(e){if(px[s])drawChart([px[s].price*0.98,px[s].price]);}
+}
+
+function drawChart(closes){
+  const canvas=document.getElementById('cv');
+  const dpr=window.devicePixelRatio||1, W=canvas.offsetWidth||300, H=100;
+  canvas.width=W*dpr; canvas.height=H*dpr;
+  const ctx=canvas.getContext('2d'); ctx.scale(dpr,dpr);
+  ctx.clearRect(0,0,W,H);
+  if(!closes||closes.length<2)return;
+  const mn=Math.min(...closes),mx=Math.max(...closes),rng=mx-mn||1;
+  const pts=closes.map((v,i)=>({x:12+i*(W-24)/(closes.length-1),y:H-6-(v-mn)/rng*(H-16)}));
+  const isUp=closes[closes.length-1]>=closes[0], col=isUp?'#00e87a':'#ff3355';
+  ctx.strokeStyle='#1a1a26'; ctx.lineWidth=1;
+  [.25,.5,.75].forEach(r=>{const y=H*r;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();});
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,isUp?'rgba(0,232,122,.18)':'rgba(255,51,85,.18)'); g.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.beginPath(); ctx.moveTo(pts[0].x,H); pts.forEach(p=>ctx.lineTo(p.x,p.y));
+  ctx.lineTo(pts[pts.length-1].x,H); ctx.closePath(); ctx.fillStyle=g; ctx.fill();
+  ctx.beginPath(); pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
+  ctx.strokeStyle=col; ctx.lineWidth=2; ctx.lineJoin='round'; ctx.stroke();
+  const last=pts[pts.length-1];
+  ctx.fillStyle=col; ctx.font='10px monospace';
+  ctx.fillText(fmtP(closes[closes.length-1]),Math.max(2,last.x-34),Math.max(11,last.y-5));
+}
+
+// ---- UI ----
+function setDot(s){document.getElementById('dot').className=s;}
+setInterval(()=>document.getElementById('clock').textContent=new Date().toLocaleTimeString('ja-JP',{hour12:false}),1000);
+document.getElementById('clock').textContent=new Date().toLocaleTimeString('ja-JP',{hour12:false});
+document.getElementById('inp').addEventListener('keydown',e=>{if(e.key==='Enter')doAdd();});
+
+// ---- 起動 ----
+renderPresets();
+renderCards();
+fetchAll();
+setInterval(fetchAll,INTERVAL);
+</script>
+</body>
+</html>
